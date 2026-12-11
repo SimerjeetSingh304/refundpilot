@@ -106,6 +106,7 @@ export default function Home() {
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
   });
   const [input, setInput] = useState("");
+  const [stopped, setStopped] = useState(false);
   const busy = status === "submitted" || status === "streaming";
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -156,7 +157,10 @@ export default function Home() {
                   key={prompt}
                   type="button"
                   disabled={busy}
-                  onClick={() => sendMessage({ text: prompt })}
+                  onClick={() => {
+                    setStopped(false);
+                    sendMessage({ text: prompt });
+                  }}
                   className="text-left text-xs sm:text-sm px-3 py-2 rounded-xl bg-white border border-gray-200 text-gray-700 hover:bg-gray-100 hover:border-gray-300 transition shadow-xs disabled:opacity-50"
                 >
                   {prompt}
@@ -166,8 +170,9 @@ export default function Home() {
           </div>
         )}
 
-        {messages.map((m) => {
+        {messages.map((m, idx) => {
           const isUser = m.role === "user";
+          const isLast = idx === messages.length - 1;
           const toolParts = m.parts.filter((p) => p.type.startsWith("tool-")) as ToolPart[];
           const textParts = m.parts.filter((p) => p.type === "text");
 
@@ -302,6 +307,10 @@ export default function Home() {
                     ))}
                   </div>
                 )}
+
+                {isLast && stopped && !busy && (
+                  <div className="text-xs text-gray-400 pl-1">Generation stopped</div>
+                )}
               </div>
             </div>
           );
@@ -317,7 +326,10 @@ export default function Home() {
             <button
               type="button"
               className="font-semibold underline hover:text-red-900"
-              onClick={() => regenerate()}
+              onClick={() => {
+                setStopped(false);
+                regenerate();
+              }}
             >
               Retry
             </button>
@@ -334,6 +346,7 @@ export default function Home() {
           onSubmit={(e) => {
             e.preventDefault();
             if (!input.trim() || busy) return;
+            setStopped(false);
             sendMessage({ text: input });
             setInput("");
           }}
@@ -348,7 +361,10 @@ export default function Home() {
             <button
               type="button"
               className="rounded-xl px-4 py-2 text-sm font-medium bg-gray-200 text-gray-800 hover:bg-gray-300 transition"
-              onClick={stop}
+              onClick={() => {
+                setStopped(true);
+                stop();
+              }}
             >
               Stop
             </button>
