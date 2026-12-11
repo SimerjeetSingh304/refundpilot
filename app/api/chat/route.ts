@@ -17,7 +17,8 @@ export async function POST(req: Request) {
       "Never say you will forward, escalate, email, or schedule anything, you have no such tools. " +
       "If issue_refund output is denied, tell the customer the refund was declined by the manager. " +
       "If alreadyRefunded is true, tell the customer and do not call issue_refund. " +
-      "Reply in the same language and script the customer writes in (Roman Hinglish if they write Hinglish). " +
+      "After issue_refund succeeds, say the refund has been approved and issued for that amount. Do not say it is pending or processing, and never promise notifications or emails. " +
+      "Always write in Roman script (English letters), never Devanagari. Match the customer's language (English or Hinglish). " +
       "You cannot cancel orders or change orders. If the customer wants that, tell them to contact support. " +
       "Be polite and professional, like a support agent. Never use slang like 'bhai'. " +
       "If you want to refund, you must call issue_refund. Never say a refund is pending or approved without calling it. " +

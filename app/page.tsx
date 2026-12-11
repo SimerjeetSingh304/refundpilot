@@ -45,13 +45,41 @@ function getToolSummary(t: ToolPart): { icon: string; label: string } {
     return { icon: "📋", label: "Checked refund policy" };
   }
   if (name === "issue_refund") {
+    const inp = (t.input ?? {}) as { orderId?: string; amount?: number };
+    const out = (t.output ?? {}) as {
+      success?: boolean;
+      orderId?: string;
+      amount?: number;
+      error?: string;
+    };
+    if (out.success) {
+      const id = out.orderId ?? inp.orderId ?? "order";
+      const amt = out.amount ?? inp.amount;
+      return {
+        icon: "💳",
+        label: `Refund issued: ${id}${amt !== undefined ? `, Rs ${amt}` : ""}`,
+      };
+    }
+    if (out.error) {
+      return { icon: "💳", label: out.error };
+    }
     return { icon: "💳", label: "Refund request" };
   }
   return { icon: "⚙️", label: name };
 }
 
-function getStatusBadge(state?: string): { text: string; className: string } {
-  switch (state) {
+function getStatusBadge(t: ToolPart): { text: string; className: string } {
+  const name = t.type.replace("tool-", "");
+  if (name === "issue_refund" && t.state === "output-available") {
+    const out = (t.output ?? {}) as { success?: boolean; error?: string };
+    if (out.success) {
+      return { text: "issued", className: "bg-emerald-100 text-emerald-800" };
+    }
+    if (out.error) {
+      return { text: "error", className: "bg-red-100 text-red-800" };
+    }
+  }
+  switch (t.state) {
     case "output-available":
       return { text: "done", className: "bg-emerald-100 text-emerald-800" };
     case "output-denied":
@@ -229,7 +257,7 @@ export default function Home() {
                         }
 
                         const { icon, label } = getToolSummary(t);
-                        const badge = getStatusBadge(t.state);
+                        const badge = getStatusBadge(t);
 
                         return (
                           <div key={i} className="text-xs space-y-1">
