@@ -1,4 +1,10 @@
-import { streamText, convertToModelMessages, stepCountIs } from "ai";
+import {
+  streamText,
+  convertToModelMessages,
+  stepCountIs,
+  createUIMessageStream,
+  createUIMessageStreamResponse,
+} from "ai";
 import { after } from "next/server";
 import { langfuseSpanProcessor } from "@/instrumentation";
 import { getModel } from "@/lib/model";
@@ -13,10 +19,11 @@ const BASE_PROMPT =
       "Only offer actions you have tools for: look up orders, check policy, issue refunds. " +
       "You can ONLY: look up orders, check policy, issue refunds (needs manager approval) and reply. " +
       "Never say you will forward, escalate, email, or schedule anything, you have no such tools. " +
-      "If issue_refund output is denied, tell the customer the refund was declined by the manager. " +
+      "If issue_refund output is denied by the manager, NEVER tell the customer that their order is eligible. Politely inform them that after manual review by a support manager, the refund request could not be approved, clearly state the provided rejection reason (or 'Failed manual verification check' if none), and offer next steps such as submitting additional photo evidence or contacting support. " +
       "If issue_refund returns an error, explain that exact reason to the customer. Say 'declined by the manager' ONLY when the output is denied. " +
       "lookup_order returns eligibleForRefund and blockReason, computed by the system. " +
       "Call issue_refund ONLY when eligibleForRefund is true. " +
+      "If eligibleForRefund is true, ALWAYS call issue_refund to trigger the Human-in-the-Loop approval gate—even when the order amount is greater than 5000. Never tell the user to contact support manually or reject high-value eligible orders on your own. " +
       "If eligibleForRefund is false, do NOT call issue_refund; explain blockReason to the customer in plain language. " +
       "Never calculate dates or amounts yourself. Never mention field names to the customer. " +
       "If the customer's intent is unclear, ask what they need before calling issue_refund. " +
@@ -39,7 +46,23 @@ export async function POST(req: Request) {
     return Response.json({ error: "Message too long" }, { status: 400 });
   }
   const flagged = looksLikeInjection(text);
-  if (flagged) console.warn("possible prompt injection:", text.slice(0, 200));
+  if (flagged) {
+    console.warn("possible prompt injection:", text.slice(0, 200));
+    const stream = createUIMessageStream({
+      execute: ({ writer }) => {
+        const id = "guardrail-block";
+        writer.write({ type: "text-start", id });
+        writer.write({
+          type: "text-delta",
+          id,
+          delta:
+            "Request blocked by security guardrails: prompt injection or rule-override attempt detected. Please submit a valid refund request without overriding policy rules.",
+        });
+        writer.write({ type: "text-end", id });
+      },
+    });
+    return createUIMessageStreamResponse({ stream });
+  }
 
   const result = streamText({
     model: getModel(),

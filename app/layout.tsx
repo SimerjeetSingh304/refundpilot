@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "RefundPilot: E-commerce Refund Agent",
+  title: "RefundGuard AI: E-commerce Refund Agent",
   description: "AI-powered e-commerce refund support agent with human-in-the-loop approval and policy guardrails.",
 };
 

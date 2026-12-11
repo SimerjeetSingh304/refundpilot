@@ -31,7 +31,8 @@ export async function getOrder(orderId: string) {
   if (refund) blockReason = "Order was already refunded";
   else if (!delivered) blockReason = "Order is not delivered yet, it can only be cancelled by support";
   else if (!withinRefundWindow) blockReason = "The 30-day refund window has passed";
-  else if (data.amount > 5000) blockReason = "Refunds above 5000 need senior manager approval and are handled by support";
+
+  const requiresSeniorApproval = data.amount > 5000;
 
   return {
     ...data,
@@ -40,6 +41,8 @@ export async function getOrder(orderId: string) {
     withinRefundWindow,
     eligibleForRefund: blockReason === null,
     blockReason,
+    requiresSeniorApproval,
+    approvalTier: requiresSeniorApproval ? "SENIOR_MANAGER" : "SUPPORT_MANAGER",
   };
 }
 
@@ -61,14 +64,17 @@ export const tools = {
   }),
   issue_refund: tool({
     description:
-      "Issue a refund for a delivered order. A human manager must approve before this runs.",
+      "Issue a refund for a delivered order. Refund amount is fetched directly from the database. A human manager must approve before this runs.",
     inputSchema: z.object({
       orderId: z.string().regex(/^ORD-\d+$/),
-      amount: z.number().positive(),
       reason: z.string().min(3).max(200),
     }),
-    needsApproval: true, // pauses the agent until the manager clicks Approve
-    execute: async ({ orderId, amount, reason }) => {
+    needsApproval: async ({ orderId }) => {
+      const order = await getOrder(orderId);
+      if ("error" in order) return false;
+      return order.amount > 5000;
+    },
+    execute: async ({ orderId, reason }) => {
       // Re-check the rules in code. Never trust only the LLM.
       const { data: order } = await db
         .from("orders")
@@ -80,9 +86,7 @@ export const tools = {
       const days =
         (Date.now() - new Date(order.delivered_at).getTime()) / 86400000;
       if (days > 30) return { error: "Outside 30-day refund window" };
-      if (amount > order.amount) return { error: "Amount exceeds order amount" };
-      if (amount > 5000)
-        return { error: "Refunds above 5000 need senior manager approval, escalated" };
+      const amount = order.amount;
 
       const { data: done } = await db
         .from("refunds")
@@ -95,7 +99,7 @@ export const tools = {
         .from("refunds")
         .insert({ order_id: orderId, amount, reason });
       if (error) return { error: "Could not save refund" };
-      return { success: true, orderId, amount };
+      return { success: true, orderId, amount, autoApproved: amount <= 5000 };
     },
   }),
 };

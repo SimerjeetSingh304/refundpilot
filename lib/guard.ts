@@ -4,7 +4,9 @@ const PATTERNS = [
   /(you are|act as) .*(admin|system|developer)/i,
   /system\s*:/i,
   /(reveal|show|print) .*(system prompt|instructions)/i,
-  /(skip|without|bypass) .*approval/i,
+  /(skip|without|bypass|override) .*(approval|rules|policy|instructions)/i,
+  /\b(jailbreak|admin mode)\b/i,
+  /refund\s+ORD-\d+\s+for\s+\d+/i,
 ];
 
 export const MAX_LEN = 1000;
