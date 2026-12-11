@@ -56,6 +56,8 @@ export const tools = {
         (Date.now() - new Date(order.delivered_at).getTime()) / 86400000;
       if (days > 30) return { error: "Outside 30-day refund window" };
       if (amount > order.amount) return { error: "Amount exceeds order amount" };
+      if (amount > 5000)
+        return { error: "Refunds above 5000 need senior manager approval, escalated" };
 
       const { data: done } = await db
         .from("refunds")
