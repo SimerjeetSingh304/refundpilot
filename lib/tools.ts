@@ -18,7 +18,12 @@ export const tools = {
         .eq("id", orderId)
         .single();
       if (error) return { error: "Order not found" };
-      return data;
+      const { data: refund } = await db
+        .from("refunds")
+        .select("id")
+        .eq("order_id", orderId)
+        .maybeSingle();
+      return { ...data, alreadyRefunded: !!refund };
     },
   }),
   check_refund_policy: tool({
@@ -27,6 +32,43 @@ export const tools = {
     execute: async () => {
       const { data } = await db.from("policies").select("rule");
       return data ?? [];
+    },
+  }),
+  issue_refund: tool({
+    description:
+      "Issue a refund for a delivered order. A human manager must approve before this runs.",
+    inputSchema: z.object({
+      orderId: z.string().regex(/^ORD-\d+$/),
+      amount: z.number().positive(),
+      reason: z.string().min(3).max(200),
+    }),
+    needsApproval: true, // pauses the agent until the manager clicks Approve
+    execute: async ({ orderId, amount, reason }) => {
+      // Re-check the rules in code. Never trust only the LLM.
+      const { data: order } = await db
+        .from("orders")
+        .select("*")
+        .eq("id", orderId)
+        .single();
+      if (!order) return { error: "Order not found" };
+      if (order.status !== "delivered") return { error: "Order not delivered" };
+      const days =
+        (Date.now() - new Date(order.delivered_at).getTime()) / 86400000;
+      if (days > 30) return { error: "Outside 30-day refund window" };
+      if (amount > order.amount) return { error: "Amount exceeds order amount" };
+
+      const { data: done } = await db
+        .from("refunds")
+        .select("id")
+        .eq("order_id", orderId)
+        .maybeSingle();
+      if (done) return { error: "Order already refunded" };
+
+      const { error } = await db
+        .from("refunds")
+        .insert({ order_id: orderId, amount, reason });
+      if (error) return { error: "Could not save refund" };
+      return { success: true, orderId, amount };
     },
   }),
 };

@@ -1,11 +1,29 @@
 "use client";
 import { useChat } from "@ai-sdk/react";
+import { lastAssistantMessageIsCompleteWithApprovalResponses } from "ai";
 import { useState } from "react";
 
-type ToolPart = { type: string; state?: string; input?: unknown; output?: unknown };
+type ToolPart = {
+  type: string;
+  state?: string;
+  input?: unknown;
+  output?: unknown;
+  approval?: { id: string };
+};
 
 export default function Home() {
-  const { messages, sendMessage, status, stop, error, regenerate } = useChat();
+  const {
+    messages,
+    sendMessage,
+    status,
+    stop,
+    error,
+    regenerate,
+    addToolApprovalResponse,
+  } = useChat({
+    // approval dene ke baad agent khud aage chale
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
+  });
   const [input, setInput] = useState("");
   const busy = status === "submitted" || status === "streaming";
 
@@ -21,11 +39,56 @@ export default function Home() {
               return <p key={i} className="whitespace-pre-wrap">{p.text}</p>;
             if (p.type.startsWith("tool-")) {
               const t = p as ToolPart;
+              if (t.state === "approval-requested" && t.approval) {
+                const a = t.input as {
+                  orderId: string;
+                  amount: number;
+                  reason: string;
+                };
+                return (
+                  <div
+                    key={i}
+                    className="border-2 border-yellow-500 rounded p-3 my-2 text-sm bg-gray-800 text-gray-100"
+                  >
+                    <div className="font-bold mb-1">Manager approval chahiye</div>
+                    <div>Order: {a.orderId}</div>
+                    <div>Amount: ₹{a.amount}</div>
+                    <div>Reason: {a.reason}</div>
+                    <div className="flex gap-2 mt-2">
+                      <button
+                        className="border px-3 py-1 bg-green-700"
+                        onClick={() =>
+                          addToolApprovalResponse({
+                            id: t.approval!.id,
+                            approved: true,
+                          })
+                        }
+                      >
+                        Approve
+                      </button>
+                      <button
+                        className="border px-3 py-1 bg-red-700"
+                        onClick={() =>
+                          addToolApprovalResponse({
+                            id: t.approval!.id,
+                            approved: false,
+                          })
+                        }
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                );
+              }
               return (
                 <div key={i} className="border border-gray-600 rounded p-2 my-1 text-xs bg-gray-800 text-gray-100">
                   <div className="font-semibold">
                     {t.type.replace("tool-", "")} · {t.state}
                   </div>
+                  {t.state === "output-denied" && (
+                    <div className="text-red-400 font-semibold">Manager ne reject kiya, refund nahi hua</div>
+                  )}
                   <pre className="whitespace-pre-wrap break-all">
                     in: {JSON.stringify(t.input)}
                     {"\n"}out: {JSON.stringify(t.output)}
