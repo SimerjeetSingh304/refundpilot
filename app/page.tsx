@@ -68,7 +68,10 @@ function getToolSummary(t: ToolPart): { icon: string; label: string } {
   return { icon: "⚙️", label: name };
 }
 
-function getStatusBadge(t: ToolPart): { text: string; className: string } {
+function getStatusBadge(
+  t: ToolPart,
+  isStopped: boolean
+): { text: string; className: string } {
   const name = t.type.replace("tool-", "");
   if (name === "issue_refund" && t.state === "output-available") {
     const out = (t.output ?? {}) as { success?: boolean; error?: string };
@@ -87,6 +90,9 @@ function getStatusBadge(t: ToolPart): { text: string; className: string } {
     case "approval-requested":
       return { text: "waiting for approval", className: "bg-amber-100 text-amber-800" };
     default:
+      if (isStopped) {
+        return { text: "stopped", className: "bg-gray-100 text-gray-600" };
+      }
       return { text: "running", className: "bg-blue-100 text-blue-800" };
   }
 }
@@ -262,7 +268,7 @@ export default function Home() {
                         }
 
                         const { icon, label } = getToolSummary(t);
-                        const badge = getStatusBadge(t);
+                        const badge = getStatusBadge(t, isLast && stopped && !busy);
 
                         return (
                           <div key={i} className="text-xs space-y-1">
