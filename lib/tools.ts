@@ -43,6 +43,11 @@ export async function getOrder(orderId: string) {
   };
 }
 
+export async function getPolicies() {
+  const { data } = await db.from("policies").select("rule");
+  return data ?? [];
+}
+
 export const tools = {
   lookup_order: tool({
     description: "Get order details (item, amount, status, delivery date) by order id",
@@ -52,10 +57,7 @@ export const tools = {
   check_refund_policy: tool({
     description: "Get all refund policy rules",
     inputSchema: z.object({}),
-    execute: async () => {
-      const { data } = await db.from("policies").select("rule");
-      return data ?? [];
-    },
+    execute: async () => getPolicies(),
   }),
   issue_refund: tool({
     description:
