@@ -16,7 +16,7 @@ export async function getOrder(orderId: string) {
   if (error) return { error: "Order not found" };
   const { data: refund } = await db
     .from("refunds")
-    .select("id")
+    .select("id, created_at")
     .eq("order_id", orderId)
     .maybeSingle();
 
@@ -37,6 +37,7 @@ export async function getOrder(orderId: string) {
   return {
     ...data,
     alreadyRefunded: !!refund,
+    refundedAt: refund?.created_at ?? null,
     daysSinceDelivery,
     withinRefundWindow,
     eligibleForRefund: blockReason === null,
@@ -99,6 +100,7 @@ export const tools = {
         .from("refunds")
         .insert({ order_id: orderId, amount, reason });
       if (error) return { error: "Could not save refund" };
+      await db.from("orders").update({ status: "refunded" }).eq("id", orderId);
       return { success: true, orderId, amount, autoApproved: amount <= 5000 };
     },
   }),

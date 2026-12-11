@@ -8,7 +8,7 @@ export async function POST() {
   const threeDaysAgo = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
   const { error: updateError } = await db
     .from("orders")
-    .update({ delivered_at: threeDaysAgo })
+    .update({ delivered_at: threeDaysAgo, status: "delivered" })
     .in("id", ["ORD-104", "ORD-105", "ORD-106", "ORD-107"]);
   if (updateError) return Response.json({ ok: false }, { status: 500 });
 
