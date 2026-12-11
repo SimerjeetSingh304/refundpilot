@@ -116,6 +116,18 @@ export default function Home() {
   const busy = status === "submitted" || status === "streaming";
   const bottomRef = useRef<HTMLDivElement>(null);
 
+  let lastPendingApprovalId: string | undefined;
+  for (const m of messages) {
+    for (const p of m.parts) {
+      if (p.type.startsWith("tool-")) {
+        const t = p as ToolPart;
+        if (t.state === "approval-requested" && t.approval?.id) {
+          lastPendingApprovalId = t.approval.id;
+        }
+      }
+    }
+  }
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, status]);
@@ -213,17 +225,32 @@ export default function Home() {
                             amount: number;
                             reason: string;
                           };
+                          const isLatest = t.approval.id === lastPendingApprovalId;
                           return (
                             <div
                               key={i}
-                              className="rounded-xl border-2 border-amber-400 bg-amber-50 p-3.5 text-sm space-y-2"
+                              className={`rounded-xl border-2 p-3.5 text-sm space-y-2 ${
+                                isLatest
+                                  ? "border-amber-400 bg-amber-50"
+                                  : "border-gray-200 bg-gray-50"
+                              }`}
                             >
                               <div className="flex items-center justify-between">
-                                <span className="font-semibold text-amber-900">
+                                <span
+                                  className={`font-semibold ${
+                                    isLatest ? "text-amber-900" : "text-gray-600"
+                                  }`}
+                                >
                                   Manager approval required
                                 </span>
-                                <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
-                                  waiting for approval
+                                <span
+                                  className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${
+                                    isLatest
+                                      ? "bg-amber-100 text-amber-800"
+                                      : "bg-gray-100 text-gray-600"
+                                  }`}
+                                >
+                                  {isLatest ? "waiting for approval" : "expired"}
                                 </span>
                               </div>
                               <div className="text-xs text-gray-700 space-y-0.5">
@@ -237,32 +264,34 @@ export default function Home() {
                                   <span className="font-medium">Reason:</span> {a.reason}
                                 </div>
                               </div>
-                              <div className="flex gap-2 pt-1">
-                                <button
-                                  type="button"
-                                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition"
-                                  onClick={() =>
-                                    addToolApprovalResponse({
-                                      id: t.approval!.id,
-                                      approved: true,
-                                    })
-                                  }
-                                >
-                                  Approve
-                                </button>
-                                <button
-                                  type="button"
-                                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition"
-                                  onClick={() =>
-                                    addToolApprovalResponse({
-                                      id: t.approval!.id,
-                                      approved: false,
-                                    })
-                                  }
-                                >
-                                  Reject
-                                </button>
-                              </div>
+                              {isLatest && (
+                                <div className="flex gap-2 pt-1">
+                                  <button
+                                    type="button"
+                                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition"
+                                    onClick={() =>
+                                      addToolApprovalResponse({
+                                        id: t.approval!.id,
+                                        approved: true,
+                                      })
+                                    }
+                                  >
+                                    Approve
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition"
+                                    onClick={() =>
+                                      addToolApprovalResponse({
+                                        id: t.approval!.id,
+                                        approved: false,
+                                      })
+                                    }
+                                  >
+                                    Reject
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           );
                         }
