@@ -7,24 +7,47 @@ export const db = createClient(
   process.env.SUPABASE_SERVICE_KEY!
 );
 
+export async function getOrder(orderId: string) {
+  const { data, error } = await db
+    .from("orders")
+    .select("*")
+    .eq("id", orderId)
+    .single();
+  if (error) return { error: "Order not found" };
+  const { data: refund } = await db
+    .from("refunds")
+    .select("id")
+    .eq("order_id", orderId)
+    .maybeSingle();
+
+  const daysSinceDelivery = data.delivered_at
+    ? Math.floor((Date.now() - new Date(data.delivered_at).getTime()) / 86400000)
+    : null;
+
+  const delivered = data.status === "delivered";
+  const withinRefundWindow = daysSinceDelivery !== null && daysSinceDelivery <= 30;
+
+  let blockReason: string | null = null;
+  if (refund) blockReason = "Order was already refunded";
+  else if (!delivered) blockReason = "Order is not delivered yet, it can only be cancelled by support";
+  else if (!withinRefundWindow) blockReason = "The 30-day refund window has passed";
+  else if (data.amount > 5000) blockReason = "Refunds above 5000 need senior manager approval and are handled by support";
+
+  return {
+    ...data,
+    alreadyRefunded: !!refund,
+    daysSinceDelivery,
+    withinRefundWindow,
+    eligibleForRefund: blockReason === null,
+    blockReason,
+  };
+}
+
 export const tools = {
   lookup_order: tool({
     description: "Get order details (item, amount, status, delivery date) by order id",
     inputSchema: z.object({ orderId: z.string().regex(/^ORD-\d+$/) }),
-    execute: async ({ orderId }) => {
-      const { data, error } = await db
-        .from("orders")
-        .select("*")
-        .eq("id", orderId)
-        .single();
-      if (error) return { error: "Order not found" };
-      const { data: refund } = await db
-        .from("refunds")
-        .select("id")
-        .eq("order_id", orderId)
-        .maybeSingle();
-      return { ...data, alreadyRefunded: !!refund };
-    },
+    execute: async ({ orderId }) => getOrder(orderId),
   }),
   check_refund_policy: tool({
     description: "Get all refund policy rules",
